@@ -27,7 +27,7 @@ function SettingsModule({
 }: Readonly<{ section?: SettingsSectionId }>) {
   const hasUpdate = useAtomValue(availableUpdateAtom) !== null;
   const [active, setActive] = useState<SettingsSectionId>(
-    section ?? (hasUpdate ? "updates" : "appearance"),
+    section ?? (hasUpdate ? "updates" : "account"),
   );
   const ActiveSection = SECTIONS[active];
 
