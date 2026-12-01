@@ -10,7 +10,6 @@ import {
 } from "react-icons/lu";
 import { cn } from "@/lib/utils";
 import { authService, GithubSignInFailure } from "@/services/auth.service";
-import { githubService } from "@/services/github.service";
 import { usePromise } from "@/hooks/usePromise";
 import type { GithubDeviceCodePrompt } from "@/types/auth/auth-response.type";
 import { Button } from "@/components/ui/button";
@@ -19,15 +18,6 @@ import { ThemeSwitch } from "@/components/ui/theme-switch";
 
 interface LoginFormProps {
   className?: string;
-}
-
-async function needsAppInstall() {
-  try {
-    const installations = await githubService.getInstallations();
-    return installations.length === 0;
-  } catch {
-    return false;
-  }
 }
 
 export function LoginForm({ className, ...props }: LoginFormProps) {
@@ -61,14 +51,8 @@ export function LoginForm({ className, ...props }: LoginFormProps) {
         inProgress.current = false;
       }
     },
-    onSuccessAsync: async (signedIn) => {
-      if (!signedIn) return;
-      const mustInstall = await needsAppInstall();
-      if (mustInstall) {
-        setNeedsInstall(true);
-        return;
-      }
-      await enterApp();
+    onSuccess: (signedIn) => {
+      if (signedIn) setNeedsInstall(true);
     },
     onFinally: () => setPrompt(null),
   });

@@ -8,6 +8,7 @@ export const REQUEST_TIMEOUTS = [
 export const DEFAULT_REQUEST_TIMEOUT = "30";
 
 export const SETTINGS_SECTION_IDS = [
+  "account",
   "appearance",
   "assistants",
   "general",
@@ -17,3 +18,16 @@ export const SETTINGS_SECTION_IDS = [
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];
+
+export const GITHUB_AUTHORIZED_APPS_URL =
+  "https://github.com/settings/apps/authorizations";
+
+export function githubInstallationSettingsUrl(
+  installationId: number,
+  account: string,
+  accountType: string,
+) {
+  return accountType === "Organization"
+    ? `https://github.com/organizations/${encodeURIComponent(account)}/settings/installations/${installationId}`
+    : `https://github.com/settings/installations/${installationId}`;
+}

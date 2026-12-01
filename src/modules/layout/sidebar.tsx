@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   Tooltip,
@@ -149,14 +148,14 @@ function SideBar() {
 
         {accountName ? (
           <RailTooltip label={accountName}>
-            <Button
-              type="button"
-              variant="ghost"
+            <Link
+              to="/settings"
+              search={{ section: "account" }}
               aria-label={`Account: ${accountName}`}
-              className="size-10 rounded-full bg-linear-to-br from-orb-a to-orb-c p-0 text-[13px] font-medium text-lav-ink hover:bg-transparent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="grid size-10 place-items-center rounded-full bg-linear-to-br from-orb-a to-orb-c text-[13px] font-medium text-lav-ink outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               {getInitials({ name: accountName })}
-            </Button>
+            </Link>
           </RailTooltip>
         ) : null}
       </div>

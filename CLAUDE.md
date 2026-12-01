@@ -80,6 +80,8 @@ A local-first, open-source desktop API client (Tauri 2 + React). Each workspace 
 
 **TanStack Router** with file-based routes in `src/routes/` (`src/routeTree.gen.ts` is generated). `(auth)` holds sign-in; `(authenticated)` is the app shell with an auth guard in `beforeLoad`. `__root.tsx` renders the title bar and the toaster.
 
+After a GitHub sign-in, the login form always shows the install step (`install-app-panel.tsx`: install or request on GitHub, or "Skip for now"). Settings → Account (`account-section.tsx`, also opened from the rail's avatar with `/settings?section=account`) shows the signed-in user, sign in/out, every installation of the GitHub App with a link to configure it, the install-or-request page and GitHub's authorized-apps page.
+
 ### State
 
 **Jotai** atoms in `src/context/` (e.g. `workspace-context.ts`, `breadcrumb-context.ts`). `theme-context.tsx` is a React context and also syncs the native window theme through `window.aurolis.setTheme`.

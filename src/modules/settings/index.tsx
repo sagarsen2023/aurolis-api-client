@@ -3,6 +3,7 @@ import { useAtomValue } from "jotai";
 import { PageHeader } from "@/components/page-header";
 import type { SettingsSectionId } from "@/constants/settings";
 import { availableUpdateAtom } from "@/context/update-context";
+import { AccountSection } from "./account-section";
 import { AppearanceSection } from "./appearance-section";
 import { AssistantsSection } from "./assistants-section";
 import { DataSection } from "./data-section";
@@ -12,6 +13,7 @@ import { ShortcutsSection } from "./shortcuts-section";
 import { UpdatesSection } from "./updates-section";
 
 const SECTIONS = {
+  account: AccountSection,
   appearance: AppearanceSection,
   assistants: AssistantsSection,
   general: GeneralSection,
@@ -20,10 +22,12 @@ const SECTIONS = {
   updates: UpdatesSection,
 } as const;
 
-function SettingsModule() {
+function SettingsModule({
+  section,
+}: Readonly<{ section?: SettingsSectionId }>) {
   const hasUpdate = useAtomValue(availableUpdateAtom) !== null;
   const [active, setActive] = useState<SettingsSectionId>(
-    hasUpdate ? "updates" : "appearance",
+    section ?? (hasUpdate ? "updates" : "appearance"),
   );
   const ActiveSection = SECTIONS[active];
 
@@ -32,7 +36,7 @@ function SettingsModule() {
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Appearance, AI assistants, storage, workspace defaults and updates."
+        description="Account, appearance, AI assistants, storage, workspace defaults and updates."
       />
 
       <div className="flex flex-col gap-8 md:flex-row md:gap-12">

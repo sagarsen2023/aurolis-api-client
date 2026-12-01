@@ -1,17 +1,15 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { Download, LogIn, LogOut, Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { githubUserAtom } from "@/context/auth-context";
 import {
   activeWorkspaceAtom,
   currentWorkspaceAtom,
 } from "@/context/workspace-context";
 import { useWorkspaceActions } from "@/hooks/use-workspaces";
 import { usePromise } from "@/hooks/usePromise";
-import { authService } from "@/services/auth.service";
 import { workspaceService } from "@/services/workspace.service";
 import type { RemoveCheck } from "@/types/workspace/workspace-store.type";
 import { SettingRow, SettingsGroup, SettingsSection } from "./section";
@@ -124,8 +122,6 @@ function RemoveWorkspaceRow() {
 }
 
 export function DataSection() {
-  const navigate = useNavigate();
-  const user = useAtomValue(githubUserAtom);
   const workspace = useAtomValue(activeWorkspaceAtom);
 
   const exportWorkspace = () => {
@@ -143,16 +139,6 @@ export function DataSection() {
     anchor.download = `${workspace.entry.name.replace(/[^\w.-]+/g, "-") || "workspace"}.aurolis.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-  };
-
-  const signOut = async () => {
-    await authService.logout();
-    await navigate({ to: "/sign-in", replace: true });
-  };
-
-  const signIn = async () => {
-    authService.leaveLocalMode();
-    await navigate({ to: "/sign-in" });
   };
 
   return (
@@ -173,27 +159,6 @@ export function DataSection() {
           </Button>
         </SettingRow>
         <RemoveWorkspaceRow />
-        {user ? (
-          <SettingRow
-            title="Sign out"
-            description={`Signed in as @${user.login}`}
-          >
-            <Button variant="outline" size="sm" onClick={() => void signOut()}>
-              <LogOut strokeWidth={1.8} />
-              Sign out
-            </Button>
-          </SettingRow>
-        ) : (
-          <SettingRow
-            title="Sign in with GitHub"
-            description="You're using Aurolis on this device only. Sign in to sync workspaces with GitHub."
-          >
-            <Button variant="outline" size="sm" onClick={() => void signIn()}>
-              <LogIn strokeWidth={1.8} />
-              Sign in
-            </Button>
-          </SettingRow>
-        )}
       </SettingsGroup>
     </SettingsSection>
   );

@@ -5,6 +5,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   SunMoon,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ const ITEMS: ReadonlyArray<{
   label: string;
   icon: LucideIcon;
 }> = [
+  { id: "account", label: "Account", icon: UserRound },
   { id: "appearance", label: "Appearance", icon: SunMoon },
   { id: "assistants", label: "AI assistants", icon: Sparkles },
   { id: "general", label: "General", icon: SlidersHorizontal },
