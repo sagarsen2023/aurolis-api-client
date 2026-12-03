@@ -16,6 +16,18 @@ pub async fn pick_folder(app: &AppHandle, title: &str, directory: &Path) -> Opti
     receiver.await.ok()??.into_path().ok()
 }
 
+pub async fn pick_file(app: &AppHandle, title: &str, directory: &Path) -> Option<PathBuf> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .set_directory(directory)
+        .pick_file(move |picked| {
+            let _ = sender.send(picked);
+        });
+    receiver.await.ok()??.into_path().ok()
+}
+
 pub async fn save_file(
     app: &AppHandle,
     title: &str,

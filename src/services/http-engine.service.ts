@@ -5,4 +5,5 @@ export const httpEngineService = {
   send: (params: HttpSendParams) =>
     unwrapEngine(engineBridge().sendHttp(params)),
   cancel: (runId: string) => unwrapEngine(engineBridge().cancel(runId)),
+  pickUpload: () => unwrapEngine(engineBridge().pickUpload()),
 };

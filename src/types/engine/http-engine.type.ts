@@ -5,7 +5,18 @@ export type PreparedBody =
   | { kind: "none" }
   | { kind: "text"; text: string }
   | { kind: "urlencoded"; fields: HeaderPair[] }
-  | { kind: "form-data"; fields: HeaderPair[] };
+  | { kind: "form-data"; fields: HeaderPair[]; files?: FileField[] };
+
+export interface FileField {
+  name: string;
+  path: string;
+}
+
+export interface PickedUpload {
+  path: string;
+  name: string;
+  size: number;
+}
 
 export interface HttpSendParams {
   runId: string;

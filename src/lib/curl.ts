@@ -397,11 +397,12 @@ function bodyFrom(parsed: Parsed, contentType: string | null): RequestBody {
   if (parsed.form.length > 0) {
     return {
       mode: "form-data",
-      fields: parsed.form.map(([key, value]) => ({
-        key,
-        value,
-        enabled: true,
-      })),
+      fields: parsed.form.map(([key, value]): KeyValue => {
+        const file = /^@"?([^";]+)"?(;.*)?$/.exec(value);
+        return file
+          ? { key, value: file[1], enabled: true, type: "file" }
+          : { key, value, enabled: true };
+      }),
     };
   }
   if (parsed.urlencoded.length > 0 && parsed.data.length === 0) {
@@ -520,6 +521,9 @@ export function toCurl(target: CurlTarget): string {
     case "form-data":
       for (const [key, value] of target.body.fields) {
         parts.push(`--form-string ${quote(`${key}=${value}`)}`);
+      }
+      for (const file of target.body.files ?? []) {
+        parts.push(`--form ${quote(`${file.name}=@${file.path}`)}`);
       }
       break;
     default:

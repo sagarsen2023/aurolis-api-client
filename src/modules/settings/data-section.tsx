@@ -12,6 +12,7 @@ import { useWorkspaceActions } from "@/hooks/use-workspaces";
 import { usePromise } from "@/hooks/usePromise";
 import { workspaceService } from "@/services/workspace.service";
 import type { RemoveCheck } from "@/types/workspace/workspace-store.type";
+import { MoveWorkspacesRow } from "./move-workspaces-row";
 import { SettingRow, SettingsGroup, SettingsSection } from "./section";
 
 function describeRisk(check: RemoveCheck) {
@@ -158,6 +159,7 @@ export function DataSection() {
             Export
           </Button>
         </SettingRow>
+        <MoveWorkspacesRow />
         <RemoveWorkspaceRow />
       </SettingsGroup>
     </SettingsSection>

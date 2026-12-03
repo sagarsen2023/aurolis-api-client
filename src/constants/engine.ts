@@ -3,6 +3,8 @@ import type { EngineErrorCode } from "@/types/engine/engine.type";
 export const ENGINE_ERROR_MESSAGES: Record<EngineErrorCode, string> = {
   invalid_input: "Check the request and try again.",
   invalid_url: "Enter a valid URL.",
+  file_not_chosen: "Choose the file again.",
+  file_missing: "A file in the body is missing.",
   invalid_variables: "The GraphQL variables aren't valid.",
   timeout: "The request timed out.",
   aborted: "The request was cancelled.",
@@ -17,6 +19,8 @@ export const ENGINE_ERROR_MESSAGES: Record<EngineErrorCode, string> = {
 
 export const DETAILED_ENGINE_ERRORS = new Set<EngineErrorCode>([
   "invalid_input",
+  "file_not_chosen",
+  "file_missing",
   "invalid_variables",
   "timeout",
   "refused",

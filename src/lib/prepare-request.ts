@@ -178,7 +178,25 @@ function prepareBody(
     case "urlencoded":
       return { kind: "urlencoded", fields: enabledPairs(body.fields, resolve) };
     case "form-data":
-      return { kind: "form-data", fields: enabledPairs(body.fields, resolve) };
+      return {
+        kind: "form-data",
+        fields: enabledPairs(
+          body.fields.filter((field) => field.type !== "file"),
+          resolve,
+        ),
+        files: body.fields
+          .filter(
+            (field) =>
+              field.type === "file" &&
+              field.enabled &&
+              field.key.trim() &&
+              field.value,
+          )
+          .map((field) => ({
+            name: resolve(field.key.trim()),
+            path: field.value,
+          })),
+      };
     default:
       return { kind: "none" };
   }

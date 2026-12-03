@@ -24,6 +24,10 @@ function switchMode(body: RequestBody, mode: RequestBodyMode): RequestBody {
     case "xml":
       return { mode, raw: rawOf(body) };
     case "urlencoded":
+      return {
+        mode,
+        fields: fieldsOf(body).filter((field) => field.type !== "file"),
+      };
     case "form-data":
       return { mode, fields: fieldsOf(body) };
     default:
@@ -72,6 +76,7 @@ function BodyContent({
             label="Body fields"
             rows={body.fields}
             keyPlaceholder="Field"
+            files={body.mode === "form-data"}
             onChange={(fields) => onChange({ ...body, fields })}
           />
         </div>

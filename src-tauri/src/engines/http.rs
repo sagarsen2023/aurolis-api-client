@@ -28,9 +28,42 @@ static TEXT_TYPE: LazyLock<Regex> = LazyLock::new(|| {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum PreparedBody {
     None,
-    Text { text: String },
-    Urlencoded { fields: Vec<HeaderPair> },
-    FormData { fields: Vec<HeaderPair> },
+    Text {
+        text: String,
+    },
+    Urlencoded {
+        fields: Vec<HeaderPair>,
+    },
+    FormData {
+        fields: Vec<HeaderPair>,
+        #[serde(default)]
+        files: Vec<FileField>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct FileField {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Clone)]
+pub struct LoadedFile {
+    pub field: String,
+    pub file_name: String,
+    pub mime: &'static str,
+    pub bytes: std::sync::Arc<Vec<u8>>,
+}
+
+impl std::fmt::Debug for LoadedFile {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LoadedFile")
+            .field("field", &self.field)
+            .field("file_name", &self.file_name)
+            .field("size", &self.bytes.len())
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -42,6 +75,8 @@ pub struct HttpSendParams {
     pub headers: Vec<HeaderPair>,
     pub body: PreparedBody,
     pub timeout_ms: u64,
+    #[serde(skip)]
+    pub files: Vec<LoadedFile>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -94,8 +129,19 @@ pub fn validate(params: &HttpSendParams) -> AppResult<url::Url> {
         PreparedBody::Text { text } if text.len() > MAX_TEXT_BODY => {
             Err(invalid("The body is too large."))
         }
-        PreparedBody::Urlencoded { fields } | PreparedBody::FormData { fields } => {
+        PreparedBody::Urlencoded { fields } => {
             check_fields(fields)?;
+            Ok(url)
+        }
+        PreparedBody::FormData { fields, files } => {
+            check_fields(fields)?;
+            if files.len() > 100
+                || files.iter().any(|file| {
+                    file.name.len() > 10_000 || file.path.is_empty() || file.path.len() > 4_096
+                })
+            {
+                return Err(invalid("Too many or invalid file fields."));
+            }
             Ok(url)
         }
         _ => Ok(url),
@@ -190,12 +236,19 @@ pub fn build_request(
             }
             request.body(encoded)
         }
-        PreparedBody::FormData { fields } => {
-            let form = fields
+        PreparedBody::FormData { fields, .. } => {
+            let mut form = fields
                 .iter()
                 .fold(reqwest::multipart::Form::new(), |form, (name, value)| {
                     form.text(name.clone(), value.clone())
                 });
+            for file in &params.files {
+                let part = reqwest::multipart::Part::bytes(file.bytes.as_ref().clone())
+                    .file_name(file.file_name.clone())
+                    .mime_str(file.mime)
+                    .map_err(|_| invalid("Invalid file type"))?;
+                form = form.part(file.field.clone(), part);
+            }
             request.multipart(form)
         }
     })

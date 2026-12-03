@@ -33,6 +33,18 @@ export interface StorageFolderCheck {
   error: string | null;
 }
 
+export interface StorageMovePlan {
+  check: StorageFolderCheck;
+  workspaces: number;
+  sameFolder: boolean;
+}
+
+export interface StorageMoveResult {
+  moved: number;
+  leftBehind: string[];
+  view: WorkspaceRegistryView;
+}
+
 export interface WorkspaceRegistryView {
   storageFolder: string | null;
   storageFolderDisplay: string | null;
@@ -73,6 +85,8 @@ export interface GitInfo {
 export type WorkspaceErrorCode =
   | "storage_not_set"
   | "storage_invalid"
+  | "storage_busy"
+  | "storage_move_failed"
   | "not_found"
   | "missing_folder"
   | "invalid_input"

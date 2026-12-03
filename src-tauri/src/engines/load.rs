@@ -557,6 +557,7 @@ mod tests {
                 headers: vec![],
                 body: PreparedBody::None,
                 timeout_ms: 30_000,
+                files: vec![],
             },
             virtual_users,
             limit,

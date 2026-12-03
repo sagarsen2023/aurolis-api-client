@@ -204,7 +204,7 @@ Change only \`description\` and \`defaultEnvironment\` (an environment \`id\` or
 
 - \`{ "mode": "none" }\`
 - \`{ "mode": "json", "raw": "…" }\` (\`raw\` may contain \`// comments\`, stripped before sending), also \`"text"\` and \`"xml"\`
-- \`{ "fields": [KeyValue…], "mode": "urlencoded" }\`, also \`"form-data"\` (text fields only)
+- \`{ "fields": [KeyValue…], "mode": "urlencoded" }\`, also \`"form-data"\` (a field with \`"type": "file"\` is a file upload whose \`value\` is a path on the user's computer)
 
 Put query parameters in \`params\`, not in \`url\`. Content-Type is added from the body mode when no header sets it.
 

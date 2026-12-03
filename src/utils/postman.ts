@@ -174,7 +174,19 @@ function readFields(value: unknown, notes: ImportNotes): KeyValue[] {
   const fields = list(value).map(record);
   const files = fields.filter((field) => field.type === "file");
   addNote(notes, "file-fields", files.length);
-  return readPairs(fields.filter((field) => field.type !== "file"));
+  return fields.flatMap((field): KeyValue[] => {
+    if (field.type !== "file") return readPairs([field]);
+    const key = typeof field.key === "string" ? field.key : "";
+    if (!key) return [];
+    return [
+      {
+        key,
+        value: typeof field.src === "string" ? field.src : "",
+        enabled: field.disabled !== true,
+        type: "file",
+      },
+    ];
+  });
 }
 
 function rawMode(raw: string, language: string): "json" | "xml" | "text" {
@@ -386,8 +398,9 @@ function postmanPairs(pairs: KeyValue[]) {
     .filter((pair) => pair.key || pair.value)
     .map((pair) => ({
       key: pair.key,
-      value: pair.value,
-      type: "text",
+      ...(pair.type === "file"
+        ? { src: pair.value, type: "file" }
+        : { value: pair.value, type: "text" }),
       ...(pair.enabled ? {} : { disabled: true }),
     }));
 }

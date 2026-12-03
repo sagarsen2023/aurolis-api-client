@@ -181,11 +181,12 @@ function readFormFields(value: unknown, notes: ImportNotes): KeyValue[] {
     fields.filter((field) => field.isFile === true).length,
   );
   return fields
-    .filter((field) => field.isFile !== true && text(field.key))
-    .map((field) => ({
+    .filter((field) => text(field.key))
+    .map((field): KeyValue => ({
       key: text(field.key),
-      value: text(field.value),
+      value: field.isFile === true ? "" : text(field.value),
       enabled: field.active !== false,
+      ...(field.isFile === true ? { type: "file" as const } : {}),
     }));
 }
 
@@ -492,9 +493,9 @@ function hoppBody(body: RequestBody) {
           .filter((field) => field.key)
           .map((field) => ({
             key: field.key,
-            value: field.value,
+            value: field.type === "file" ? [] : field.value,
             active: field.enabled,
-            isFile: false,
+            isFile: field.type === "file",
           })),
         isBulkEditing: false,
         showIndividualContentType: false,

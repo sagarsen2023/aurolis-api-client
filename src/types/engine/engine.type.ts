@@ -12,6 +12,8 @@ export type EngineErrorCode =
   | "network"
   | "too_large"
   | "not_connected"
+  | "file_not_chosen"
+  | "file_missing"
   | "unknown";
 
 export interface EngineErrorInfo {

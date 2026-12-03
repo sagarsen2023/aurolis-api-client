@@ -879,9 +879,275 @@ pub async fn remove(state: &AppState, id: &str, delete_folder: bool) -> AppResul
     list(state).await
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageMovePlan {
+    check: StorageFolderCheck,
+    workspaces: usize,
+    same_folder: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageMoveResult {
+    moved: usize,
+    left_behind: Vec<String>,
+    view: RegistryView,
+}
+
+fn movable(entry: &WorkspaceEntry) -> bool {
+    entry.managed && entry.repo_path().join(".git").exists()
+}
+
+pub async fn choose_storage_move(
+    app: &AppHandle,
+    state: &AppState,
+) -> AppResult<Option<StorageMovePlan>> {
+    let (current, count) = {
+        let guard = state.registry.lock().await;
+        let registry = guard.as_ref().expect("loaded");
+        (
+            registry.storage_folder.clone(),
+            registry
+                .workspaces
+                .iter()
+                .filter(|entry| movable(entry))
+                .count(),
+        )
+    };
+    let start = current
+        .clone()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| state.paths.home.clone());
+    let Some(picked) = pick_folder(app, "Move your workspaces to", &start).await else {
+        return Ok(None);
+    };
+    let picked = resolve(&picked);
+    *state.chosen_storage.lock().await = Some(picked.clone());
+    Ok(Some(StorageMovePlan {
+        check: check_storage_folder(state, &picked),
+        workspaces: count,
+        same_folder: current.is_some_and(|folder| resolve(Path::new(&folder)) == picked),
+    }))
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for item in std::fs::read_dir(from)? {
+        let item = item?;
+        let kind = item.file_type()?;
+        let target = to.join(item.file_name());
+        if kind.is_dir() {
+            copy_tree(&item.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::copy(item.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+fn make_writable(dir: &Path) {
+    let Ok(items) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for item in items.flatten() {
+        let path = item.path();
+        if item.file_type().is_ok_and(|kind| kind.is_dir()) {
+            make_writable(&path);
+        } else if let Ok(metadata) = std::fs::metadata(&path) {
+            let mut permissions = metadata.permissions();
+            if permissions.readonly() {
+                #[allow(clippy::permissions_set_readonly_false)]
+                permissions.set_readonly(false);
+                let _ = std::fs::set_permissions(&path, permissions);
+            }
+        }
+    }
+}
+
+fn remove_tree(dir: &Path) -> std::io::Result<()> {
+    make_writable(dir);
+    std::fs::remove_dir_all(dir)
+}
+
+enum Moved {
+    Done,
+    SourceLeft,
+}
+
+fn move_folder(from: &Path, to: &Path) -> std::io::Result<Moved> {
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(Moved::Done);
+    }
+    if let Err(error) = copy_tree(from, to) {
+        let _ = remove_tree(to);
+        return Err(error);
+    }
+    Ok(match remove_tree(from) {
+        Ok(()) => Moved::Done,
+        Err(_) => Moved::SourceLeft,
+    })
+}
+
+pub async fn move_storage(state: &AppState) -> AppResult<StorageMoveResult> {
+    let Some(target) = state.chosen_storage.lock().await.clone() else {
+        return Err(invalid("Choose a folder first."));
+    };
+    let check = check_storage_folder(state, &target);
+    if check.error.is_some() || !check.writable {
+        return Err(Failure::new(
+            "storage_invalid",
+            check.error.unwrap_or_default(),
+        ));
+    }
+    if !state.clones.lock().expect("clones").is_empty() {
+        return Err(Failure::new(
+            "storage_busy",
+            "Wait for the clone to finish, then move your workspaces.",
+        ));
+    }
+    let entries: Vec<WorkspaceEntry> = {
+        let guard = state.registry.lock().await;
+        guard
+            .as_ref()
+            .expect("loaded")
+            .workspaces
+            .iter()
+            .filter(|entry| movable(entry))
+            .cloned()
+            .collect()
+    };
+    if let Some(entry) = entries
+        .iter()
+        .find(|entry| is_inside(&target, &resolve(entry.repo_path())))
+    {
+        return Err(Failure::new(
+            "storage_invalid",
+            format!("Choose a folder outside the “{}” workspace.", entry.name),
+        ));
+    }
+    tokio::fs::create_dir_all(&target).await?;
+    state.watcher.stop();
+
+    let mut moved = 0;
+    let mut left_behind = Vec::new();
+    for entry in entries {
+        let source = resolve(entry.repo_path());
+        if source.parent() == Some(target.as_path()) {
+            continue;
+        }
+        let folder = source
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| entry.name.clone());
+        let destination = unique_folder(&target, &folder);
+        let (from, to) = (source.clone(), destination.clone());
+        let outcome = tokio::task::spawn_blocking(move || move_folder(&from, &to))
+            .await
+            .map_err(|error| Failure::new("unknown", error.to_string()))?;
+        let result = outcome.map_err(|error| {
+            Failure::new(
+                "storage_move_failed",
+                format!(
+                    "Moved {moved} of the workspaces, then couldn't move “{}”: {error}. Close any program using its folder and try again.",
+                    entry.name
+                ),
+            )
+        })?;
+        if matches!(result, Moved::SourceLeft) {
+            left_behind.push(state.paths.display(&source));
+        }
+        let new_dir = destination.display().to_string();
+        update_registry(state, |registry| {
+            if let Some(stored) = registry
+                .workspaces
+                .iter_mut()
+                .find(|candidate| candidate.id == entry.id)
+            {
+                stored.repo_dir = new_dir;
+            }
+            Ok(())
+        })
+        .await?;
+        moved += 1;
+    }
+    let folder = target.display().to_string();
+    update_registry(state, |registry| {
+        registry.storage_folder = Some(folder);
+        Ok(())
+    })
+    .await?;
+    Ok(StorageMoveResult {
+        moved,
+        left_behind,
+        view: list(state).await?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("aurolis-move-{name}-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn fake_repository(dir: &Path) {
+        std::fs::create_dir_all(dir.join(".git/objects/ab")).unwrap();
+        std::fs::write(dir.join("aurolis.json"), "{}").unwrap();
+        let object = dir.join(".git/objects/ab/cdef");
+        std::fs::write(&object, "blob").unwrap();
+        let mut permissions = std::fs::metadata(&object).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&object, permissions).unwrap();
+    }
+
+    #[test]
+    fn moves_a_workspace_folder() {
+        let root = scratch("rename");
+        let from = root.join("payments-api");
+        fake_repository(&from);
+        let to = root.join("elsewhere/payments-api");
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        assert!(matches!(move_folder(&from, &to), Ok(Moved::Done)));
+        assert!(!from.exists());
+        assert!(to.join(".git/objects/ab/cdef").exists());
+        assert_eq!(
+            std::fs::read_to_string(to.join("aurolis.json")).unwrap(),
+            "{}"
+        );
+        remove_tree(&root).unwrap();
+    }
+
+    #[test]
+    fn copies_then_removes_read_only_git_objects() {
+        let root = scratch("copy");
+        let from = root.join("orders-api");
+        fake_repository(&from);
+        let to = root.join("copy/orders-api");
+        copy_tree(&from, &to).unwrap();
+        remove_tree(&from).unwrap();
+        assert!(!from.exists());
+        assert_eq!(
+            std::fs::read_to_string(to.join(".git/objects/ab/cdef")).unwrap(),
+            "blob"
+        );
+        remove_tree(&root).unwrap();
+    }
+
+    #[test]
+    fn picks_a_free_folder_name() {
+        let root = scratch("unique");
+        std::fs::create_dir_all(root.join("payments-api")).unwrap();
+        assert_eq!(
+            unique_folder(&root, "payments-api"),
+            root.join("payments-api-2")
+        );
+        remove_tree(&root).unwrap();
+    }
 
     #[test]
     fn slugs_match_the_typescript_rules() {

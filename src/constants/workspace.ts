@@ -6,6 +6,8 @@ import type {
 export const WORKSPACE_ERROR_MESSAGES: Record<WorkspaceErrorCode, string> = {
   storage_not_set: "Choose where Aurolis should store workspaces first.",
   storage_invalid: "Aurolis can't use that folder. Choose another one.",
+  storage_busy: "Aurolis is busy with this folder.",
+  storage_move_failed: "Not every workspace was moved.",
   not_found: "That workspace no longer exists.",
   missing_folder: "This workspace's folder was moved or deleted.",
   invalid_input: "Check the details and try again.",

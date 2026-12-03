@@ -119,6 +119,21 @@ pub async fn workspace_storage_choose(
 }
 
 #[tauri::command]
+pub async fn workspace_storage_choose_move(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Reply<Option<workspace::StorageMovePlan>> {
+    reply(workspace::choose_storage_move(&app, &state).await)
+}
+
+#[tauri::command]
+pub async fn workspace_storage_move(
+    state: State<'_, AppState>,
+) -> Reply<workspace::StorageMoveResult> {
+    reply(workspace::move_storage(&state).await)
+}
+
+#[tauri::command]
 pub async fn workspace_storage_set(
     state: State<'_, AppState>,
     choice: String,
@@ -372,6 +387,10 @@ pub async fn engine_http_send(
     state: State<'_, AppState>,
     params: HttpSendParams,
 ) -> Reply<HttpResponseData> {
+    let params = match state.uploads.attach(params).await {
+        Ok(params) => params,
+        Err(error) => return reply(Err(error)),
+    };
     reply(state.http.execute(params, true).await)
 }
 
@@ -380,6 +399,10 @@ pub async fn engine_http_send_untracked(
     state: State<'_, AppState>,
     params: HttpSendParams,
 ) -> Reply<HttpResponseData> {
+    let params = match state.uploads.attach(params).await {
+        Ok(params) => params,
+        Err(error) => return reply(Err(error)),
+    };
     reply(state.http.execute(params, false).await)
 }
 
@@ -415,9 +438,30 @@ pub async fn engine_realtime_disconnect(state: State<'_, AppState>, id: String) 
 pub async fn engine_load_start(
     app: AppHandle,
     state: State<'_, AppState>,
-    params: LoadStartParams,
+    mut params: LoadStartParams,
 ) -> Reply<()> {
+    params.request = match state.uploads.attach(params.request).await {
+        Ok(request) => request,
+        Err(error) => return reply(Err(error)),
+    };
     reply(state.load.start(app, state.http.client(), params))
+}
+
+#[tauri::command]
+pub async fn engine_pick_upload(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Reply<Option<crate::uploads::PickedUpload>> {
+    let start = state
+        .paths
+        .downloads
+        .clone()
+        .unwrap_or_else(|| state.paths.home.clone());
+    let Some(picked) = crate::dialogs::pick_file(&app, "Choose a file to upload", &start).await
+    else {
+        return reply(Ok(None));
+    };
+    reply(state.uploads.allow(&picked).await.map(Some))
 }
 
 #[tauri::command]

@@ -28,6 +28,7 @@ pub struct AppState {
     pub http: HttpEngine,
     pub realtime: RealtimeEngine,
     pub load: LoadEngine,
+    pub uploads: crate::uploads::Uploads,
 }
 
 pub fn tls_config() -> Arc<rustls::ClientConfig> {
@@ -60,6 +61,7 @@ impl AppState {
             http: HttpEngine::new(&user_agent),
             realtime: RealtimeEngine::new(tls_config()),
             load: LoadEngine::default(),
+            uploads: crate::uploads::Uploads::new(paths.clone()),
             auth,
             paths,
         }

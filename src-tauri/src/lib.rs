@@ -12,6 +12,7 @@ mod secrets;
 mod source_control;
 mod state;
 mod transfer;
+mod uploads;
 mod vault;
 mod watcher;
 mod workspace;
@@ -135,6 +136,8 @@ pub fn run() {
             commands::workspace_storage_check_default,
             commands::workspace_storage_choose,
             commands::workspace_storage_set,
+            commands::workspace_storage_choose_move,
+            commands::workspace_storage_move,
             commands::workspace_create,
             commands::workspace_clone,
             commands::workspace_clone_cancel,
@@ -166,6 +169,7 @@ pub fn run() {
             commands::engine_realtime_send,
             commands::engine_realtime_disconnect,
             commands::engine_load_start,
+            commands::engine_pick_upload,
             commands::engine_load_stop,
             commands::assistants_installed,
             commands::assistants_install,

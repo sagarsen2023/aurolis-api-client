@@ -69,7 +69,7 @@ export const IMPORT_NOTE_MESSAGES: Record<
   scripts: (count) =>
     `${count} pre-request or test ${count === 1 ? "script isn't" : "scripts aren't"} imported. Aurolis doesn't run scripts.`,
   "file-fields": (count) =>
-    `${count} file ${count === 1 ? "field" : "fields"} in form bodies ${count === 1 ? "is" : "are"} left out. Aurolis doesn't send files yet.`,
+    `${count} file ${count === 1 ? "field" : "fields"} in form bodies ${count === 1 ? "was" : "were"} imported. Choose each file again on this computer before you send.`,
   "unsupported-auth": (count) =>
     `${count} ${count === 1 ? "item uses" : "items use"} an auth type Aurolis doesn't support yet, like OAuth 2.0, and ${count === 1 ? "is" : "are"} set to No auth.`,
   "unsupported-body": (count) =>

@@ -1,10 +1,13 @@
-import { Lock, LockOpen, Trash2 } from "lucide-react";
+import { Lock, LockOpen, Paperclip, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VariableInput } from "@/components/variable-input";
 import { useVariableScopeContext } from "@/context/variable-scope-context";
+import { usePromise } from "@/hooks/usePromise";
 import { cn } from "@/lib/utils";
+import { httpEngineService } from "@/services/http-engine.service";
+import OptionSelect from "./option-select";
 import type { KeyValue } from "@/types/workspace/request.type";
 
 type Row = KeyValue & { secret?: boolean };
@@ -63,6 +66,54 @@ function Cell({
   );
 }
 
+const FIELD_TYPES = [
+  { value: "text", label: "Text" },
+  { value: "file", label: "File" },
+] as const;
+
+const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
+
+function FileCell({
+  ariaLabel,
+  path,
+  onChange,
+}: Readonly<{
+  ariaLabel: string;
+  path: string;
+  onChange: (path: string) => void;
+}>) {
+  const { loading, runPromise: choose } = usePromise({
+    promise: () => httpEngineService.pickUpload(),
+    onSuccess: (picked) => {
+      if (picked) onChange(picked.path);
+    },
+  });
+  return (
+    <div role="cell" className="flex min-w-0 items-center gap-2 px-1">
+      {path ? (
+        <span
+          title={path}
+          className="flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-foreground"
+        >
+          <Paperclip className="size-3.5 shrink-0 text-vio" aria-hidden />
+          <span className="truncate">{fileName(path)}</span>
+        </span>
+      ) : null}
+      <Button
+        type="button"
+        variant={path ? "ghost" : "outline"}
+        size="xs"
+        aria-label={ariaLabel}
+        disabled={loading}
+        className="shrink-0"
+        onClick={() => void choose()}
+      >
+        {path ? "Change…" : "Choose file…"}
+      </Button>
+    </div>
+  );
+}
+
 const EMPTY_ROW: Row = { key: "", value: "", enabled: true };
 
 function isBlank(row: Row) {
@@ -81,6 +132,7 @@ function KeyValueEditor({
   valuePlaceholder = "Value",
   label,
   secrets = false,
+  files = false,
   boxed = false,
 }: Readonly<{
   rows: Row[];
@@ -89,13 +141,16 @@ function KeyValueEditor({
   valuePlaceholder?: string;
   label: string;
   secrets?: boolean;
+  files?: boolean;
   boxed?: boolean;
 }>) {
   const variables = useVariableScopeContext() !== null;
   const visible = withTrailingRow(rows);
   const columns = secrets
     ? "grid-cols-[28px_1fr_1.4fr_32px_32px]"
-    : "grid-cols-[28px_1fr_1.4fr_32px]";
+    : files
+      ? "grid-cols-[28px_1fr_92px_1.4fr_32px]"
+      : "grid-cols-[28px_1fr_1.4fr_32px]";
   const cell = boxed ? BOXED_CELL : CELL;
 
   const commit = (next: Row[]) => onChange(next.filter((row) => !isBlank(row)));
@@ -126,6 +181,11 @@ function KeyValueEditor({
         <span role="columnheader" className={boxed ? "px-3" : "px-2"}>
           {keyPlaceholder}
         </span>
+        {files ? (
+          <span role="columnheader" className="px-2">
+            Type
+          </span>
+        ) : null}
         <span role="columnheader" className={boxed ? "px-3" : "px-2"}>
           {valuePlaceholder}
         </span>
@@ -170,15 +230,40 @@ function KeyValueEditor({
               variables={variables}
               onChange={(key) => updateRow(index, { key })}
             />
-            <Cell
-              ariaLabel={`${valuePlaceholder} ${index + 1}`}
-              className={cell}
-              placeholder={valuePlaceholder}
-              value={row.value}
-              secret={row.secret}
-              variables={variables}
-              onChange={(value) => updateRow(index, { value })}
-            />
+            {files ? (
+              <span role="cell" className="min-w-0">
+                {placeholderRow ? null : (
+                  <OptionSelect
+                    ariaLabel={`Type of ${row.key || "field"}`}
+                    value={row.type === "file" ? "file" : "text"}
+                    options={FIELD_TYPES}
+                    onChange={(type) =>
+                      updateRow(index, {
+                        type: type === "file" ? "file" : undefined,
+                        value: "",
+                      })
+                    }
+                  />
+                )}
+              </span>
+            ) : null}
+            {row.type === "file" ? (
+              <FileCell
+                ariaLabel={`File for ${row.key || "field"}`}
+                path={row.value}
+                onChange={(value) => updateRow(index, { value })}
+              />
+            ) : (
+              <Cell
+                ariaLabel={`${valuePlaceholder} ${index + 1}`}
+                className={cell}
+                placeholder={valuePlaceholder}
+                value={row.value}
+                secret={row.secret}
+                variables={variables}
+                onChange={(value) => updateRow(index, { value })}
+              />
+            )}
             {secrets ? (
               <span role="cell" className="grid place-items-center">
                 {placeholderRow ? null : (

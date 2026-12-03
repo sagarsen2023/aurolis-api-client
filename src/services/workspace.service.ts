@@ -20,6 +20,8 @@ export class WorkspaceFailure extends Error {
         info.code === "unknown" ||
         info.code === "missing_folder" ||
         info.code === "storage_invalid" ||
+        info.code === "storage_busy" ||
+        info.code === "storage_move_failed" ||
         info.code === "invalid_input" ||
         info.code === "sync_failed" ||
         info.code === "secret_leak");
@@ -48,6 +50,8 @@ export const workspaceService = {
   list: () => unwrapWorkspace(bridge().list()),
   gitInfo: () => unwrapWorkspace(bridge().gitInfo()),
   chooseStorage: () => unwrapWorkspace(bridge().chooseStorage()),
+  chooseStorageMove: () => unwrapWorkspace(bridge().chooseStorageMove()),
+  moveStorage: () => unwrapWorkspace(bridge().moveStorage()),
   setStorage: (choice: "default" | "chosen") =>
     unwrapWorkspace(bridge().setStorage(choice)),
   create: (name: string) => unwrapWorkspace(bridge().create({ name })),

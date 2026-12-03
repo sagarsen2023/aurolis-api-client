@@ -7,6 +7,7 @@ export interface KeyValue {
   key: string;
   value: string;
   enabled: boolean;
+  type?: "file";
 }
 
 export type RequestBodyMode =

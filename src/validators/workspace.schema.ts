@@ -14,6 +14,7 @@ export const keyValueSchema = z.object({
   key: z.string(),
   value: z.string().default(""),
   enabled: z.boolean().default(true),
+  type: z.literal("file").optional(),
 });
 
 export const httpMethodSchema = z.enum([

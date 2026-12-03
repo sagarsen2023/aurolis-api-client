@@ -291,6 +291,10 @@ function requestBody(request: ApiRequest): JsonObject | null {
       const properties: JsonObject = {};
       const example: JsonObject = {};
       for (const field of fields) {
+        if (field.type === "file") {
+          properties[field.key] = { type: "string", format: "binary" };
+          continue;
+        }
         properties[field.key] = { type: "string" };
         example[field.key] = field.value;
       }

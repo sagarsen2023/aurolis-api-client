@@ -24,6 +24,8 @@ import type {
   RemoveWorkspaceParams,
   RenameWorkspaceParams,
   StorageFolderCheck,
+  StorageMovePlan,
+  StorageMoveResult,
   WorkspaceRegistryView,
   WorkspaceResult,
 } from "@/types/workspace/workspace-store.type";
@@ -51,6 +53,7 @@ import type {
 import type {
   HttpResponseData,
   HttpSendParams,
+  PickedUpload,
 } from "@/types/engine/http-engine.type";
 import type {
   GraphqlIntrospectParams,
@@ -97,6 +100,8 @@ interface AurolisBridge {
     setStorage(
       choice: "default" | "chosen",
     ): Promise<WorkspaceResult<WorkspaceRegistryView>>;
+    chooseStorageMove(): Promise<WorkspaceResult<StorageMovePlan | null>>;
+    moveStorage(): Promise<WorkspaceResult<StorageMoveResult>>;
     create(
       params: CreateWorkspaceParams,
     ): Promise<WorkspaceResult<{ workspaceId: string }>>;
@@ -161,6 +166,7 @@ interface AurolisBridge {
       params: GraphqlIntrospectParams,
     ): Promise<EngineResult<GraphqlSchemaResult>>;
     cancel(runId: string): Promise<EngineResult<void>>;
+    pickUpload(): Promise<EngineResult<PickedUpload | null>>;
     connectRealtime(params: RealtimeConnectParams): Promise<EngineResult<void>>;
     sendRealtime(params: RealtimeSendParams): Promise<EngineResult<void>>;
     disconnectRealtime(id: string): Promise<EngineResult<void>>;
