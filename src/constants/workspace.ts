@@ -69,6 +69,8 @@ export const STORAGE_WARNING_MESSAGES: Record<StorageWarning, string> = {
 
 export const GITHUB_SUGGESTION_LIMIT = 6;
 
+export const AUTO_PULL_INTERVAL_MS = 5 * 60 * 1000;
+
 export const PULL_FAILURE_MESSAGES: Partial<
   Record<WorkspaceErrorCode, string>
 > = {

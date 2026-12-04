@@ -7,6 +7,7 @@ import { useEditorStateSync } from "@/hooks/use-editor-state-sync";
 import { useLoadEventsListener } from "@/hooks/use-load-test";
 import { useRealtimeEventsListener } from "@/hooks/use-realtime";
 import { useUpdateCheck } from "@/hooks/use-update-check";
+import { useAutoPull } from "@/hooks/use-auto-pull";
 
 export const Route = createFileRoute("/(authenticated)")({
   component: DashboardLayout,
@@ -24,6 +25,7 @@ function DashboardLayout() {
   useRealtimeEventsListener();
   useLoadEventsListener();
   useUpdateCheck();
+  useAutoPull();
   return (
     <div className="relative flex h-full w-full">
       <SideBar />

@@ -224,6 +224,14 @@ async fn bring_in_remote_changes(state: &AppState, dir: &Path, branch: &str) -> 
     Ok(behind)
 }
 
+async fn pull_before_commit(state: &AppState, dir: &Path, branch: &str) -> AppResult<u64> {
+    match bring_in_remote_changes(state, dir, branch).await {
+        Ok(commits) => Ok(commits),
+        Err(error) if error.is("merge_conflict") => Err(error),
+        Err(_) => Ok(0),
+    }
+}
+
 fn sync_failure(error: Failure, committed: bool) -> Failure {
     let keeps_code =
         ["merge_conflict", "protected_branch", "push_rejected"].contains(&error.code.as_str());
@@ -265,6 +273,13 @@ pub async fn commit(state: &AppState, params: CommitParams) -> AppResult<CommitR
     let Some(branch) = state.git.current_branch(&dir).await? else {
         return Err(Failure::code("detached_head"));
     };
+    let url = state.git.remote_url(&dir).await?;
+    let syncing = params.sync && url.is_some();
+    let pulled_first = if syncing {
+        pull_before_commit(state, &dir, &branch).await?
+    } else {
+        0
+    };
     let changes = state
         .git
         .status_entries(&dir, &workspace_pathspecs(&entry.root))
@@ -277,8 +292,7 @@ pub async fn commit(state: &AppState, params: CommitParams) -> AppResult<CommitR
             .commit_paths(&dir, &message, &changed_paths(&changes))
             .await?;
     }
-    let url = state.git.remote_url(&dir).await?;
-    if !params.sync || url.is_none() {
+    if !syncing {
         if !committed {
             return Err(Failure::code("nothing_to_commit"));
         }
@@ -292,7 +306,7 @@ pub async fn commit(state: &AppState, params: CommitParams) -> AppResult<CommitR
     let synced = async {
         let pulled = bring_in_remote_changes(state, &dir, &branch).await? > 0;
         state.git.push_branch(&dir, &branch).await?;
-        AppResult::Ok(pulled)
+        AppResult::Ok(pulled || pulled_first > 0)
     }
     .await;
     match synced {
