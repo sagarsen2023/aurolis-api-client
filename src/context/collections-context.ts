@@ -56,6 +56,10 @@ export const activeTabIdAtom = atom<string | null>(null);
 
 export const draftsAtom = atom<RequestDrafts>({});
 
+export type ItemDrafts = Record<string, object>;
+
+export const itemDraftsAtom = atom<ItemDrafts>({});
+
 export const runStatesAtom = atom<Record<string, RunState>>({});
 
 export const realtimeSessionsAtom = atom<Record<string, RealtimeSession>>({});
@@ -63,6 +67,10 @@ export const realtimeSessionsAtom = atom<Record<string, RealtimeSession>>({});
 export const graphqlSchemasAtom = atom<Record<string, GraphqlSchemaResult>>({});
 
 export const expandedNodesAtom = atom<Record<string, boolean>>({});
+
+export const describedFolderAtom = atom<{ id: string; at: number } | null>(
+  null,
+);
 
 export const treeDialogAtom = atom<TreeDialog | null>(null);
 

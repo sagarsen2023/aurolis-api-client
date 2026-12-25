@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSaveShortcut } from "@/hooks/use-save-shortcut";
 
 function ItemFormHeader({
   icon,
@@ -28,6 +29,10 @@ function ItemFormHeader({
   onDelete: () => void;
   actions?: ReactNode;
 }>) {
+  useSaveShortcut(() => {
+    if (isDirty && canSave && !saving) onSave();
+  });
+
   return (
     <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -44,6 +44,7 @@ export async function openWorkspace(id: string): Promise<OpenedWorkspace> {
     displayPath: raw.displayPath,
     isWorkspace,
     data: isWorkspace ? mergeSecrets(parsed.workspace, raw.secrets) : null,
+    paths: parsed.paths,
     issues: [
       ...(isWorkspace ? parsed.issues : []),
       ...raw.oversized.map((path) => ({ path, message: OVERSIZED_MESSAGE })),

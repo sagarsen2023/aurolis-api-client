@@ -513,6 +513,16 @@ impl GithubAuth {
         }
     }
 
+    pub async fn replace_if_rejected(&self, token: &str) -> Option<String> {
+        if !matches!(self.fetch_user(token).await, UserFetch::Unauthorized) {
+            return None;
+        }
+        match self.recover_from_unauthorized(token).await {
+            TokenState::Ready(fresh) if fresh != token => Some(fresh),
+            _ => None,
+        }
+    }
+
     pub async fn recover_from_unauthorized(&self, rejected: &str) -> TokenState {
         let Some(session) = self.load_session().await else {
             return TokenState::SignedOut;

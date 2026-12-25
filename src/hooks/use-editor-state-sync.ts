@@ -6,6 +6,7 @@ import {
   editorStateWorkspaceIdAtom,
   editorTabsAtom,
   graphqlSchemasAtom,
+  itemDraftsAtom,
   runStatesAtom,
 } from "@/context/collections-context";
 import {
@@ -76,12 +77,14 @@ export function useEditorStateSync() {
   const [tabs, setTabs] = useAtom(editorTabsAtom);
   const [activeTabId, setActiveTabId] = useAtom(activeTabIdAtom);
   const [environmentId, setEnvironmentId] = useAtom(environmentIdAtom);
+  const setItemDrafts = useSetAtom(itemDraftsAtom);
   const setRuns = useSetAtom(runStatesAtom);
   const setSchemas = useSetAtom(graphqlSchemasAtom);
   const ready = Boolean(workspaceId) && loadedFor === workspaceId;
 
   useEffect(() => {
     setLoadedFor(null);
+    setItemDrafts({});
     setRuns({});
     setSchemas({});
     if (!workspaceId) {
@@ -113,6 +116,7 @@ export function useEditorStateSync() {
     setActiveTabId,
     setDrafts,
     setEnvironmentId,
+    setItemDrafts,
     setLoadedFor,
     setRuns,
     setSchemas,

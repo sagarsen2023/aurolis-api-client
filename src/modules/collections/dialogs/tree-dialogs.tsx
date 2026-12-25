@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/form-dialog";
 import { NameField } from "@/components/name-field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { NEW_EXAMPLE_STATUS, PROTOCOL_OPTIONS } from "@/constants/request";
 import {
   expandedNodesAtom,
@@ -78,6 +79,7 @@ function NewFolderDialog({
   onClose,
 }: Readonly<{ dialog: DialogOf<"new-folder">; onClose: () => void }>) {
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const setExpanded = useSetAtom(expandedNodesAtom);
   const { loading, create } = useCreate((id) => {
     setExpanded((current) => ({
@@ -100,16 +102,27 @@ function NewFolderDialog({
           op: "create-folder",
           parentId: dialog.parentId,
           name: name.trim(),
+          description: description.trim(),
         })
       }
     >
-      <NameField
-        name={name}
-        setName={setName}
-        touched={name.length > 0}
-        label="Name"
-        placeholder="Refunds"
-      />
+      <div className="flex flex-col gap-4">
+        <NameField
+          name={name}
+          setName={setName}
+          touched={name.length > 0}
+          label="Name"
+          placeholder="Refunds"
+        />
+        <Textarea
+          id="folder-description"
+          label="Description (optional)"
+          value={description}
+          placeholder="What the requests in this folder are for, in markdown"
+          onChange={(event) => setDescription(event.target.value)}
+          className="max-h-64 min-h-24 overflow-auto"
+        />
+      </div>
     </FormDialog>
   );
 }

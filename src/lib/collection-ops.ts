@@ -204,7 +204,7 @@ const createFolder: OpHandler<"create-folder"> = (workspace, op, newId) => {
     id: newId(),
     name: op.name,
     seq: nextSeq(items),
-    description: "",
+    description: op.description,
     auth: { type: "inherit" },
     items: [],
   };

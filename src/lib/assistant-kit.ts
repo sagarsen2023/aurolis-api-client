@@ -4,7 +4,6 @@ import {
   COLLECTIONS_DIR,
   ENVIRONMENTS_DIR,
   MANIFEST_PATH,
-  toFilesWithPaths,
 } from "./workspace-format.ts";
 
 export const SKILL_NAME = "aurolis-workspace";
@@ -24,6 +23,7 @@ export type AssistantPath = (typeof ASSISTANT_PATHS)[number];
 
 export interface AssistantKitInput {
   workspace: WorkspaceData;
+  paths: Record<string, string>;
   root: string;
   remoteUrl: string | null;
   branch: string | null;
@@ -77,7 +77,7 @@ ${where(input)}
 
 ## Add an API request
 
-1. Pick the collection and folder. Reuse an existing folder when one fits (for example the folder named after the resource or service); create a folder only for a new group.
+1. Pick the collection and folder. Reuse an existing folder when one fits (for example the folder named after the resource or service); create a folder only for a new group, and give it a \`description\` ([reference.md](reference.md#folder-files)).
 2. Create \`<request-slug>.req.json\` in that folder. The slug is the request name in lowercase with every run of other characters replaced by \`-\` (\`Get product by id\` → \`get-product-by-id.req.json\`).
 3. Fill it in as [reference.md](reference.md#request-files) shows. Use a fresh UUID v4 for \`id\`, and a \`seq\` 1000 above the largest \`seq\` among the items next to it.
 4. Use variables for anything that changes per environment: \`{{baseUrl}}/products/{{productId}}\`, never a hard-coded host. Reuse variable names that already exist in the environments and the collection.
@@ -90,6 +90,15 @@ ${where(input)}
 3. Name examples after the status and the case: \`200 · first page\`, \`404 · unknown id\`, \`422 · missing title\`.
 4. \`body\` is a string. Pretty-print JSON bodies with 2 spaces inside that string.
 5. Remove secrets, tokens, cookies, emails and other personal data from bodies and headers before saving.
+
+## Describe folders
+
+Aurolis shows a folder's \`description\` when the user opens the folder, and exports it to Swagger and Postman.
+
+1. Edit \`description\` in the folder's \`_folder.json\`, and leave its other fields as they are. When you create a folder, always write one.
+2. Say what the requests in it are for, then what they share: the auth they need, the order to call them in, limits, or links to docs. Base it on the code or the requests, not on guesses.
+3. Write markdown, starting with one plain sentence; the workspace map shows only the first line that isn't a heading.
+4. Keep a description the user wrote, and add to it instead of replacing it, unless they ask for a rewrite.
 
 ## Rules
 
@@ -124,6 +133,15 @@ const REQUEST_EXAMPLE = {
   protocol: "http",
   seq: 3000,
   url: "{{baseUrl}}/products",
+};
+
+const FOLDER_EXAMPLE = {
+  auth: { type: "inherit" },
+  description:
+    "Create, list and update products.\n\nEvery request needs the `catalog:write` scope.",
+  id: "3d9a7c52-1e8b-4f0d-b6a4-7c2e5f8d1a90",
+  name: "Products",
+  seq: 1000,
 };
 
 const EXAMPLE_EXAMPLE = {
@@ -187,7 +205,11 @@ Change only \`description\` and \`defaultEnvironment\` (an environment \`id\` or
 
 ## Folder files
 
-\`_folder.json\`: \`id\`, \`name\`, \`seq\`, \`description\`, \`auth\`.
+\`_folder.json\`: \`id\`, \`name\`, \`seq\`, \`description\` (markdown; \`""\` when there is none), \`auth\`.
+
+\`\`\`json
+${json(FOLDER_EXAMPLE)}
+\`\`\`
 
 ## Request files
 
@@ -235,6 +257,19 @@ ${json(EXAMPLE_EXAMPLE)}
 `;
 }
 
+const MAX_SUMMARY_LENGTH = 140;
+
+function summaryOf(description: string) {
+  const line = description
+    .split("\n")
+    .map((text) => text.trim())
+    .find((text) => text && !/^(#|```|---)/.test(text));
+  if (!line) return "";
+  return line.length > MAX_SUMMARY_LENGTH
+    ? `${line.slice(0, MAX_SUMMARY_LENGTH - 1).trimEnd()}…`
+    : line;
+}
+
 function folderLines(
   folder: Folder,
   dir: string,
@@ -242,7 +277,10 @@ function folderLines(
   paths: Record<string, string>,
 ): string[] {
   const indent = "  ".repeat(depth);
-  const lines = [`${indent}- 📁 ${folder.name} (\`${dir}\`)`];
+  const summary = summaryOf(folder.description);
+  const lines = [
+    `${indent}- 📁 ${folder.name} (\`${dir}\`)${summary ? `: ${summary}` : ""}`,
+  ];
   for (const item of [...folder.items].sort((a, b) => a.seq - b.seq)) {
     lines.push(...itemLines(item, depth + 1, paths));
   }
@@ -276,8 +314,7 @@ function itemLines(
 }
 
 function workspaceMap(input: AssistantKitInput) {
-  const { workspace } = input;
-  const { paths } = toFilesWithPaths(workspace);
+  const { workspace, paths } = input;
   const sections: string[] = [
     `# Workspace map: ${workspace.manifest.workspace.name}`,
     "",

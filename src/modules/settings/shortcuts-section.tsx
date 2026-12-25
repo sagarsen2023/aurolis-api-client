@@ -1,7 +1,7 @@
 import { SettingRow, SettingsGroup, SettingsSection } from "./section";
 
 const SHORTCUTS = [
-  { title: "Save the open request or environment", keys: ["mod", "S"] },
+  { title: "Save the open tab or environment", keys: ["mod", "S"] },
   { title: "Save everything", keys: ["mod", "Shift", "S"] },
   { title: "Send the request", keys: ["mod", "Enter"] },
   { title: "Zoom in", keys: ["mod", "+"] },

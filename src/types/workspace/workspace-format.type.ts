@@ -15,4 +15,5 @@ export interface ParsedWorkspace {
 
 export interface ToFilesOptions {
   previousPaths?: Record<string, string>;
+  previousNames?: Record<string, string>;
 }

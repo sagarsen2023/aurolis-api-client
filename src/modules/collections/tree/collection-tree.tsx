@@ -8,6 +8,7 @@ import {
   FolderInput,
   FolderPlus,
   Layers,
+  NotebookPen,
   Plus,
   Search,
   Settings2,
@@ -25,8 +26,10 @@ import {
 } from "@/components/ui/tooltip";
 import {
   activeTabIdAtom,
+  describedFolderAtom,
   draftsAtom,
   expandedNodesAtom,
+  itemDraftsAtom,
   treeDialogAtom,
   type TreeDialog,
 } from "@/context/collections-context";
@@ -129,6 +132,7 @@ function containerActions(
   items: CollectionItem[],
   setDialog: (dialog: TreeDialog) => void,
   openSettings: () => void,
+  describe?: { label: string; onSelect: () => void },
 ): NodeAction[] {
   return [
     {
@@ -161,6 +165,7 @@ function containerActions(
           parentName: node.name,
         }),
     },
+    ...(describe ? [{ ...describe, icon: NotebookPen }] : []),
     {
       label: kind === "collection" ? "Collection settings" : "Folder settings",
       icon: Settings2,
@@ -202,6 +207,7 @@ function ExampleRows({
   depth,
 }: Readonly<{ request: ApiRequest; depth: number }>) {
   const activeTabId = useAtomValue(activeTabIdAtom);
+  const itemDrafts = useAtomValue(itemDraftsAtom);
   const setDialog = useSetAtom(treeDialogAtom);
   const { openTab } = useEditorTabs();
   return request.examples.map((example) => (
@@ -211,6 +217,7 @@ function ExampleRows({
       label={example.name}
       leading={<FileText className="size-3.5 shrink-0 text-dim" aria-hidden />}
       active={activeTabId === example.id}
+      dirty={example.id in itemDrafts}
       onOpen={() =>
         openTab({ kind: "example", id: example.id, requestId: request.id })
       }
@@ -341,10 +348,19 @@ function FolderNode({
   tree,
 }: Readonly<{ folder: Folder; depth: number; tree: TreeState }>) {
   const activeTabId = useAtomValue(activeTabIdAtom);
+  const itemDrafts = useAtomValue(itemDraftsAtom);
   const setDialog = useSetAtom(treeDialogAtom);
   const { openTab } = useEditorTabs();
   const expanded = tree.isExpanded(folder.id, false);
-  const openSettings = () => openTab({ kind: "folder", id: folder.id });
+  const setDescribed = useSetAtom(describedFolderAtom);
+  const openSettings = () => {
+    setDescribed(null);
+    openTab({ kind: "folder", id: folder.id });
+  };
+  const describe = () => {
+    setDescribed((last) => ({ id: folder.id, at: (last?.at ?? 0) + 1 }));
+    openTab({ kind: "folder", id: folder.id });
+  };
 
   return (
     <>
@@ -355,6 +371,7 @@ function FolderNode({
           <FolderIcon className="size-3.5 shrink-0 text-dim" aria-hidden />
         }
         active={activeTabId === folder.id}
+        dirty={folder.id in itemDrafts}
         expanded={expanded}
         onToggle={() => tree.toggle(folder.id, false)}
         onOpen={() => tree.toggle(folder.id, false)}
@@ -367,6 +384,12 @@ function FolderNode({
           folder.items,
           setDialog,
           openSettings,
+          {
+            label: folder.description.trim()
+              ? "Edit description"
+              : "Add description",
+            onSelect: describe,
+          },
         )}
       />
       {expanded && folder.items.length === 0 ? (
@@ -384,6 +407,7 @@ function CollectionNode({
   tree,
 }: Readonly<{ collection: Collection; tree: TreeState }>) {
   const activeTabId = useAtomValue(activeTabIdAtom);
+  const itemDrafts = useAtomValue(itemDraftsAtom);
   const setDialog = useSetAtom(treeDialogAtom);
   const { openTab } = useEditorTabs();
   const expanded = tree.isExpanded(collection.id, false);
@@ -396,6 +420,7 @@ function CollectionNode({
         label={collection.name}
         leading={<Layers className="size-3.5 shrink-0 text-vio" aria-hidden />}
         active={activeTabId === collection.id}
+        dirty={collection.id in itemDrafts}
         expanded={expanded}
         onToggle={() => tree.toggle(collection.id, false)}
         onOpen={openSettings}

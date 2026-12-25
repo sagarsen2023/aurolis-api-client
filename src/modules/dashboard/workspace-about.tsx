@@ -11,16 +11,25 @@ import {
 } from "@/components/ui/card";
 import { MarkdownField } from "@/components/markdown-field";
 import { useCollectionActions } from "@/hooks/use-collection-actions";
-import { formKey, useItemForm } from "@/hooks/use-item-form";
+import { useItemForm } from "@/hooks/use-item-form";
 import { usePromise } from "@/hooks/usePromise";
 import type { OpenedWorkspace } from "@/types/workspace/workspace-store.type";
 
-function AboutForm({ saved }: Readonly<{ saved: string }>) {
-  const { form, setForm, isDirty, reset } = useItemForm(saved);
+function AboutForm({
+  workspaceId,
+  saved,
+}: Readonly<{ workspaceId: string; saved: string }>) {
+  const { form, setForm, isDirty, reset, markSaved } = useItemForm(
+    workspaceId,
+    { description: saved },
+  );
   const { apply } = useCollectionActions();
   const { loading, runPromise: save } = usePromise({
-    promise: () => apply({ op: "update-workspace", description: form }),
-    onSuccess: () => toast.success("Workspace description saved"),
+    promise: () => apply({ op: "update-workspace", ...form }),
+    onSuccess: () => {
+      markSaved(form);
+      toast.success("Workspace description saved");
+    },
   });
 
   return (
@@ -45,8 +54,8 @@ function AboutForm({ saved }: Readonly<{ saved: string }>) {
       </CardHeader>
       <CardContent>
         <MarkdownField
-          value={form}
-          onChange={setForm}
+          value={form.description}
+          onChange={(description) => setForm({ description })}
           minHeight={260}
           placeholder="Describe this workspace in markdown: which APIs it covers, how to get credentials, who owns it…"
           emptyPreview="No description yet. Switch to Write to add one."
@@ -60,7 +69,13 @@ function WorkspaceAbout({
   workspace,
 }: Readonly<{ workspace: OpenedWorkspace }>) {
   const saved = workspace.data?.manifest.description ?? "";
-  return <AboutForm key={formKey(workspace.entry.id, saved)} saved={saved} />;
+  return (
+    <AboutForm
+      key={workspace.entry.id}
+      workspaceId={workspace.entry.id}
+      saved={saved}
+    />
+  );
 }
 
 export default WorkspaceAbout;

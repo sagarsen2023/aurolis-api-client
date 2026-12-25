@@ -2,10 +2,13 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { Folder as FolderIcon } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownField } from "@/components/markdown-field";
-import { treeDialogAtom } from "@/context/collections-context";
+import {
+  describedFolderAtom,
+  treeDialogAtom,
+} from "@/context/collections-context";
 import { activeWorkspaceAtom } from "@/context/workspace-context";
 import { useCollectionActions } from "@/hooks/use-collection-actions";
-import { formKey, useItemForm } from "@/hooks/use-item-form";
+import { useItemForm } from "@/hooks/use-item-form";
 import { usePromise } from "@/hooks/usePromise";
 import {
   countItems,
@@ -29,9 +32,14 @@ function settingsOf(location: FolderLocation): FolderSettings {
 
 function FolderForm({ location }: Readonly<{ location: FolderLocation }>) {
   const { folder } = location;
-  const { form, setForm, isDirty, reset } = useItemForm(settingsOf(location));
+  const { form, setForm, isDirty, reset, markSaved } = useItemForm(
+    folder.id,
+    settingsOf(location),
+  );
   const { apply } = useCollectionActions();
   const setDialog = useSetAtom(treeDialogAtom);
+  const described = useAtomValue(describedFolderAtom);
+  const describing = described?.id === folder.id ? described.at : null;
   const { loading, runPromise: save } = usePromise({
     promise: () =>
       apply({
@@ -39,7 +47,10 @@ function FolderForm({ location }: Readonly<{ location: FolderLocation }>) {
         id: folder.id,
         settings: { ...form, name: form.name.trim() },
       }),
-    onSuccess: () => toast.success("Folder saved"),
+    onSuccess: () => {
+      markSaved(form);
+      toast.success("Folder saved");
+    },
   });
   const path = [
     location.collection.name,
@@ -73,17 +84,19 @@ function FolderForm({ location }: Readonly<{ location: FolderLocation }>) {
         }
       />
       <EditorSectionTabs
+        key={describing}
         label="Folder sections"
         defaultValue="overview"
         sections={[
           {
             value: "overview",
-            label: "Overview",
+            label: "Description",
             content: (
               <MarkdownField
                 key={folder.id}
                 value={form.description}
                 minHeight={320}
+                defaultMode={describing ? "edit" : undefined}
                 onChange={(description) => setForm({ ...form, description })}
                 placeholder="Describe the requests in this folder in markdown…"
                 emptyPreview="No description yet. Switch to Write to document this folder."
@@ -112,12 +125,7 @@ function FolderView({ folderId }: Readonly<{ folderId: string }>) {
   const workspace = useAtomValue(activeWorkspaceAtom);
   const location = locateFolder(workspace?.data ?? null, folderId);
   if (!location) return null;
-  return (
-    <FolderForm
-      key={formKey(location.folder.id, settingsOf(location))}
-      location={location}
-    />
-  );
+  return <FolderForm key={location.folder.id} location={location} />;
 }
 
 export default FolderView;

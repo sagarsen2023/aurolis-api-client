@@ -1,6 +1,6 @@
 import { useAtomValue } from "jotai";
 import { FileText, Folder as FolderIcon, Layers, X } from "lucide-react";
-import { draftsAtom } from "@/context/collections-context";
+import { draftsAtom, itemDraftsAtom } from "@/context/collections-context";
 import { activeWorkspaceAtom } from "@/context/workspace-context";
 import { useEditorTabs } from "@/hooks/use-editor-tabs";
 import {
@@ -73,12 +73,12 @@ function labelFor(
 function EditorTabs() {
   const workspace = useAtomValue(activeWorkspaceAtom);
   const drafts = useAtomValue(draftsAtom);
+  const itemDrafts = useAtomValue(itemDraftsAtom);
+  const isDirty = (id: string) => id in drafts || id in itemDrafts;
   const { tabs, activeTabId, setActiveTabId, closeTab, closeTabs } =
     useEditorTabs();
   const data = workspace?.data ?? null;
-  const savedIds = tabs
-    .filter((tab) => !(tab.id in drafts))
-    .map((tab) => tab.id);
+  const savedIds = tabs.filter((tab) => !isDirty(tab.id)).map((tab) => tab.id);
 
   if (tabs.length === 0) return null;
 
@@ -92,7 +92,7 @@ function EditorTabs() {
         const label = labelFor(data, tab, drafts);
         if (!label) return null;
         const active = tab.id === activeTabId;
-        const dirty = tab.id in drafts;
+        const dirty = isDirty(tab.id);
         return (
           <ContextMenu key={tab.id}>
             <ContextMenuTrigger

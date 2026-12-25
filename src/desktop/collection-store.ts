@@ -6,6 +6,7 @@ import {
   fromFiles,
   MANIFEST_PATH,
   stableStringify,
+  namesById,
   toFilesWithPaths,
   WORKSPACE_FORMAT_VERSION,
 } from "@/lib/workspace-format";
@@ -222,7 +223,10 @@ async function writeOperation(workspaceId: string, op: CollectionOp) {
     }
     throw error;
   }
-  const options = { previousPaths: parsed.paths };
+  const options = {
+    previousPaths: parsed.paths,
+    previousNames: namesById(parsed.workspace),
+  };
   const baseline = toFilesWithPaths(parsed.workspace, options);
   const serialized = toFilesWithPaths(applied.workspace, options);
   const changes = planChanges(files, baseline, serialized, op);

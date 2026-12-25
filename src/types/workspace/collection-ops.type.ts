@@ -52,7 +52,12 @@ export type CollectionOp =
   | { op: "create-collection"; name: string; description: string }
   | { op: "update-collection"; id: string; settings: CollectionSettings }
   | { op: "delete-collection"; id: string }
-  | { op: "create-folder"; parentId: string; name: string }
+  | {
+      op: "create-folder";
+      parentId: string;
+      name: string;
+      description: string;
+    }
   | { op: "update-folder"; id: string; settings: FolderSettings }
   | { op: "delete-folder"; id: string }
   | {

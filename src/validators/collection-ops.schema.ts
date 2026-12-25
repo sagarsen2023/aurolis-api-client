@@ -122,6 +122,7 @@ const collectionOpSchema = z.discriminatedUnion("op", [
     op: z.literal("create-folder"),
     parentId: idSchema,
     name: nameSchema,
+    description: z.string().max(MAX_DESCRIPTION_LENGTH).default(""),
   }),
   z.object({
     op: z.literal("update-folder"),

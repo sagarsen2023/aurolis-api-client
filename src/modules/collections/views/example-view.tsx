@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { treeDialogAtom } from "@/context/collections-context";
 import { activeWorkspaceAtom } from "@/context/workspace-context";
 import { useCollectionActions } from "@/hooks/use-collection-actions";
-import { formKey, useItemForm } from "@/hooks/use-item-form";
+import { useItemForm } from "@/hooks/use-item-form";
 import { usePromise } from "@/hooks/usePromise";
 import { useTypescriptSheet } from "@/hooks/use-typescript-sheet";
 import { findExampleById } from "@/lib/collection-ops";
@@ -38,7 +38,10 @@ function ExampleEditor({
   example,
   request,
 }: Readonly<{ example: RequestExample; request: ApiRequest }>) {
-  const { form, setForm, isDirty, reset } = useItemForm(formOf(example));
+  const { form, setForm, isDirty, reset, markSaved } = useItemForm(
+    example.id,
+    formOf(example),
+  );
   const { apply } = useCollectionActions();
   const setDialog = useSetAtom(treeDialogAtom);
   const invalidStatus = statusCodeError(form.status);
@@ -54,7 +57,10 @@ function ExampleEditor({
           status: Number(form.status),
         },
       }),
-    onSuccess: () => toast.success("Example saved"),
+    onSuccess: () => {
+      markSaved(form);
+      toast.success("Example saved");
+    },
   });
 
   return (
@@ -154,7 +160,7 @@ function ExampleView({ exampleId }: Readonly<{ exampleId: string }>) {
   if (!found) return null;
   return (
     <ExampleEditor
-      key={formKey(found.example.id, formOf(found.example))}
+      key={found.example.id}
       example={found.example}
       request={found.request}
     />

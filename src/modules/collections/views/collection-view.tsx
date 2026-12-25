@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { treeDialogAtom } from "@/context/collections-context";
 import { activeWorkspaceAtom } from "@/context/workspace-context";
 import { useCollectionActions } from "@/hooks/use-collection-actions";
-import { formKey, useItemForm } from "@/hooks/use-item-form";
+import { useItemForm } from "@/hooks/use-item-form";
 import { usePromise } from "@/hooks/usePromise";
 import { countItems, findCollectionById } from "@/lib/collection-ops";
 import type { Collection } from "@/types/workspace/collection.type";
@@ -35,7 +35,10 @@ function describeCounts(collection: Collection) {
 
 function CollectionForm({ collection }: Readonly<{ collection: Collection }>) {
   const saved = settingsOf(collection);
-  const { form, setForm, isDirty, reset } = useItemForm(saved);
+  const { form, setForm, isDirty, reset, markSaved } = useItemForm(
+    collection.id,
+    saved,
+  );
   const { apply } = useCollectionActions();
   const setDialog = useSetAtom(treeDialogAtom);
   const { loading, runPromise: save } = usePromise({
@@ -45,7 +48,10 @@ function CollectionForm({ collection }: Readonly<{ collection: Collection }>) {
         id: collection.id,
         settings: { ...form, name: form.name.trim() },
       }),
-    onSuccess: () => toast.success("Collection saved"),
+    onSuccess: () => {
+      markSaved(form);
+      toast.success("Collection saved");
+    },
   });
   const counts = countItems(collection.items);
 
@@ -137,12 +143,7 @@ function CollectionView({ collectionId }: Readonly<{ collectionId: string }>) {
   const workspace = useAtomValue(activeWorkspaceAtom);
   const collection = findCollectionById(workspace?.data ?? null, collectionId);
   if (!collection) return null;
-  return (
-    <CollectionForm
-      key={formKey(collection.id, settingsOf(collection))}
-      collection={collection}
-    />
-  );
+  return <CollectionForm key={collection.id} collection={collection} />;
 }
 
 export default CollectionView;

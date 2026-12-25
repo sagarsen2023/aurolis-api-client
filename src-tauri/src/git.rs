@@ -38,6 +38,13 @@ pub struct RunOptions<'a> {
     pub cancel: Option<CancellationToken>,
 }
 
+fn token_rejected(stderr: &str) -> bool {
+    matches!(
+        classify_git_error(stderr),
+        "repository_not_found" | "auth_failed"
+    )
+}
+
 impl RunOptions<'_> {
     pub fn lenient() -> Self {
         Self {
@@ -455,10 +462,14 @@ impl Git {
             .clone()
     }
 
-    async fn network_env(&self) -> Vec<(String, String)> {
-        let TokenState::Ready(token) = self.auth.access_token().await else {
-            return Vec::new();
-        };
+    async fn network_token(&self) -> Option<String> {
+        match self.auth.access_token().await {
+            TokenState::Ready(token) => Some(token),
+            _ => None,
+        }
+    }
+
+    fn token_env(token: &str) -> Vec<(String, String)> {
         let basic = STANDARD.encode(format!("x-access-token:{token}"));
         vec![
             ("GIT_CONFIG_COUNT".into(), "1".into()),
@@ -482,7 +493,41 @@ impl Git {
         let git = self.info().await?;
         let lock = self.queue(repo_dir);
         let _guard = lock.lock().await;
-        let mut child_command = command(&git.path);
+        let token = if options.network {
+            self.network_token().await
+        } else {
+            None
+        };
+        let mut result = self
+            .spawn(&git.path, repo_dir, args, &options, token.as_deref())
+            .await?;
+        if result.exit_code != 0
+            && let Some(sent) = token.as_deref()
+            && token_rejected(&result.stderr)
+            && let Some(fresh) = self.auth.replace_if_rejected(sent).await
+        {
+            result = self
+                .spawn(&git.path, repo_dir, args, &options, Some(&fresh))
+                .await?;
+        }
+        if result.exit_code != 0 && !options.allow_failure {
+            return Err(git_failure(
+                classify_git_error(&result.stderr),
+                &result.stderr,
+            ));
+        }
+        Ok(result)
+    }
+
+    async fn spawn(
+        &self,
+        program: &str,
+        repo_dir: &Path,
+        args: &[String],
+        options: &RunOptions<'_>,
+        token: Option<&str>,
+    ) -> AppResult<RunResult> {
+        let mut child_command = command(program);
         child_command
             .args(args)
             .current_dir(repo_dir)
@@ -496,26 +541,19 @@ impl Git {
             })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if options.network {
-            for (key, value) in self.network_env().await {
+        if let Some(token) = token {
+            for (key, value) in Self::token_env(token) {
                 child_command.env(key, value);
             }
         }
         let mut child = match child_command.spawn() {
             Ok(child) => child,
             Err(error) => {
-                let result = RunResult {
+                return Ok(RunResult {
                     exit_code: -1,
                     stdout: String::new(),
                     stderr: error.to_string(),
-                };
-                if options.allow_failure {
-                    return Ok(result);
-                }
-                return Err(git_failure(
-                    classify_git_error(&result.stderr),
-                    &result.stderr,
-                ));
+                });
             }
         };
         if let (Some(input), Some(mut stdin)) = (options.input, child.stdin.take()) {
@@ -529,18 +567,11 @@ impl Git {
             output = child.wait_with_output() => output?,
             _ = cancel.cancelled() => return Err(Failure::new("cancelled", "Cancelled.")),
         };
-        let result = RunResult {
+        Ok(RunResult {
             exit_code: output.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        };
-        if result.exit_code != 0 && !options.allow_failure {
-            return Err(git_failure(
-                classify_git_error(&result.stderr),
-                &result.stderr,
-            ));
-        }
-        Ok(result)
+        })
     }
 
     async fn run_args(
@@ -912,6 +943,25 @@ impl Git {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_a_rejected_token() {
+        assert!(token_rejected(
+            "remote: Repository not found.\nfatal: repository 'https://github.com/acme/api.git/' not found"
+        ));
+        assert!(token_rejected(
+            "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+        ));
+        assert!(token_rejected(
+            "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/acme/api.git/'"
+        ));
+        assert!(!token_rejected(
+            "CONFLICT (content): Merge conflict in a.json\nAutomatic merge failed"
+        ));
+        assert!(!token_rejected(
+            "fatal: unable to access 'https://github.com/acme/api.git/': Could not resolve host: github.com"
+        ));
+    }
 
     #[test]
     fn branch_refs_split_local_and_remote_only() {

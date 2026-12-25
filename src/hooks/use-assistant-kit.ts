@@ -41,6 +41,7 @@ export function useAssistantKit() {
     if (!workspace?.data) return null;
     return buildAssistantKit({
       workspace: workspace.data,
+      paths: workspace.paths,
       root: workspace.entry.root,
       remoteUrl: workspace.git.remoteUrl ?? workspace.entry.remote?.url ?? null,
       branch: workspace.git.branch,

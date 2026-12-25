@@ -112,6 +112,31 @@ const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 
 type Named = { id: string; name: string; seq: number };
 
+type Previous = {
+  paths: Record<string, string>;
+  names: Record<string, string>;
+};
+
+export function namesById(workspace: WorkspaceData): Record<string, string> {
+  const names: Record<string, string> = {};
+  const add = (item: { id: string; name: string }) => {
+    names[item.id] = item.name;
+  };
+  const walk = (items: CollectionItem[]) => {
+    for (const item of items) {
+      add(item);
+      if (item.type === "folder") walk(item.items);
+      else item.examples.forEach(add);
+    }
+  };
+  for (const collection of workspace.collections) {
+    add(collection);
+    walk(collection.items);
+  }
+  workspace.environments.forEach(add);
+  return names;
+}
+
 function previousStem(previousPath: string | undefined, ext: string) {
   if (!previousPath) return null;
   if (ext === COLLECTION_FILE || ext === FOLDER_FILE) {
@@ -131,22 +156,25 @@ function assignStems<T extends Named>(
   items: T[],
   ext: string,
   fallback: string,
-  previous: Record<string, string>,
-  taken: Set<string> = new Set(),
+  previous: Previous,
 ): Map<string, string> {
   const stems = new Map<string, string>();
+  const kept = new Set<string>();
+  const taken = new Set<string>();
   const ordered = [...items].sort(bySeq);
   for (const item of ordered) {
     const base = slugify(item.name, fallback);
-    const prior = previousStem(previous[item.id], ext);
+    const prior = previousStem(previous.paths[item.id], ext);
     const keepsName =
       prior &&
       prior.dir === dir &&
-      new RegExp(`^${base}(-\\d+)?$`).test(prior.stem) &&
-      !taken.has(prior.stem);
+      (previous.names[item.id] === item.name ||
+        new RegExp(`^${base}(-\\d+)?$`, "i").test(prior.stem)) &&
+      !kept.has(prior.stem);
     if (keepsName) {
       stems.set(item.id, prior.stem);
-      taken.add(prior.stem);
+      kept.add(prior.stem);
+      taken.add(prior.stem.toLowerCase());
     }
   }
   for (const item of ordered) {
@@ -176,7 +204,10 @@ export function toFilesWithPaths(
   workspace: WorkspaceData,
   options: ToFilesOptions = {},
 ): { files: WorkspaceFiles; paths: Record<string, string> } {
-  const previous = options.previousPaths ?? {};
+  const previous: Previous = {
+    paths: options.previousPaths ?? {},
+    names: options.previousNames ?? {},
+  };
   const files: WorkspaceFiles = {};
   const paths: Record<string, string> = {};
 

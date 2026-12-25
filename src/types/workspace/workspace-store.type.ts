@@ -65,6 +65,7 @@ export interface OpenedWorkspace {
   displayPath: string;
   isWorkspace: boolean;
   data: WorkspaceData | null;
+  paths: Record<string, string>;
   issues: FormatIssue[];
   git: WorkspaceGitState;
   secretsPersisted: boolean;
